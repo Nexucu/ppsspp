@@ -232,7 +232,7 @@ android {
 			}
 		}
 		create("legacy") {
-			applicationId = "org.ppsspp.ppsspplegacy"
+			applicationId = "org.ppsspp.ppsspplegacy.kevin"
 			dimension = "variant"
 			targetSdk = 29  // To avoid scoped storage, which is the point of the legacy APK
 			externalNativeBuild {
