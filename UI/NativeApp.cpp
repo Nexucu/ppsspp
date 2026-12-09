@@ -918,6 +918,29 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 		}
 	}
 
+#if PPSSPP_PLATFORM(ANDROID)
+	// Single-game build: boot a fixed ISO from external storage, with no menu.
+	// Persona 3 Portable (ULUS10512), undub. The ISO and the texture pack stay
+	// outside the APK, so the APK stays light. Textures are picked up
+	// automatically from <game dir>/PSP/TEXTURES/ULUS10512/.
+	if (boot_filename.empty()) {
+		const Path fixedGameDir("/storage/emulated/0/P3P");
+		const Path fixedIso = fixedGameDir / "SMT_P3P_Undub.iso";
+		if (File::Exists(fixedIso)) {
+			g_Config.memStickDirectory = fixedGameDir;
+			g_Config.SetSearchPath(GetSysDirectory(DIRECTORY_SYSTEM));
+			g_Config.Reload();
+			g_Config.bReplaceTextures = true;
+			CreateSysDirectories();
+			boot_filename = fixedIso;
+			skipLogo = true;
+			INFO_LOG(Log::System, "Auto-booting fixed game '%s'", fixedIso.c_str());
+		} else {
+			ERROR_LOG(Log::System, "Fixed game not found: '%s', showing the menu", fixedIso.c_str());
+		}
+	}
+#endif
+
 	if (cmdLineOptions.log.has_value() && !cmdLineOptions.log.value().empty()) {
 		// Start logging immediately.
 		g_logManager.EnableOutput(LogOutput::File);
