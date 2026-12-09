@@ -937,6 +937,8 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 			INFO_LOG(Log::System, "Auto-booting fixed game '%s'", fixedIso.c_str());
 		} else {
 			ERROR_LOG(Log::System, "Fixed game not found: '%s', showing the menu", fixedIso.c_str());
+			// Show a visible warning on the menu, not just in the log.
+			g_OSD.Show(OSDType::MESSAGE_ERROR, "No se encontró la ISO de P3P", fixedIso.c_str(), 10.0f, "fixed_game_missing");
 		}
 	}
 #endif
