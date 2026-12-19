@@ -53,6 +53,7 @@
 #include "UI/Background.h"
 #include "UI/GameBrowser.h"
 #include "Core/Config.h"
+#include "Core/ConfigValues.h"
 #include "Core/Loaders.h"
 #include "Common/Data/Text/I18n.h"
 #include "Core/Util/DarwinFileSystemServices.h" // For the browser
@@ -367,6 +368,9 @@ void MainScreen::OnP3PStreamConnect(UI::EventParams &e) {
 	g_Config.bRemoteISOManual = true;
 	g_Config.sRemoteISOSubdir = "/";
 	g_Config.bReplaceTextures = true;
+	// Fire TV destination: OpenGL over its weak Vulkan driver. This
+	// takes effect from the next launch; the auto-boot also forces it.
+	g_Config.iGPUBackend = (int)GPUBackend::OPENGL;
 	if (!g_Config.Save("P3PStreamConnect")) {
 		g_OSD.Show(OSDType::MESSAGE_WARNING, "No se pudo guardar el servidor", "P3P va a arrancar igual, pero puede que tengas que escribirlo de nuevo", 6.0f, "p3p_stream_save_failed");
 	}
