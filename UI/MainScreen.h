@@ -61,6 +61,8 @@ protected:
 	void CreateRecentTab();
 	GameBrowser *CreateBrowserTab(const Path &path, std::string_view title, std::string_view howToTitle, std::string_view howToUri, BrowseFlags browseFlags, int *viewMode, float *scrollPos, I18NCat titleCat = I18NCat::MAINMENU);
 	void CreateMainButtons(UI::LinearLayout *parent, bool vertical);
+	void CreateP3PStreamTab();
+	void OnP3PStreamConnect(UI::EventParams &e);
 
 	void DrawBackground(UIContext &dc) override;
 	void update() override;
@@ -99,6 +101,7 @@ protected:
 	bool recentTabShown_ = false;
 	bool createdMainTabs_ = false;
 	std::string searchFilter_;
+	std::string p3pServerAddress_;
 
 	friend class RemoteISOBrowseScreen;
 private:
