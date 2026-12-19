@@ -292,6 +292,90 @@ GameBrowser *MainScreen::CreateBrowserTab(const Path &path, std::string_view tit
 	return gameBrowser;
 }
 
+void MainScreen::CreateP3PStreamTab() {
+	using namespace UI;
+
+	// Prefill with the last configured server, if any.
+	if (p3pServerAddress_.empty() && !g_Config.sLastRemoteISOServer.empty() && g_Config.iLastRemoteISOPort > 0) {
+		p3pServerAddress_ = StringFromFormat("%s:%d", g_Config.sLastRemoteISOServer.c_str(), g_Config.iLastRemoteISOPort);
+	}
+
+	LinearLayout *tabContainer = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT));
+	tabContainer->SetSpacing(0.0f);
+
+	ScrollView *scrollView = tabContainer->Add(new ScrollView(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, 1.0f)));
+	LinearLayout *content = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(12, 12, 12, 12)));
+	content->SetSpacing(12.0f);
+	scrollView->Add(content);
+
+	content->Add(new TextView("Persona 3 Portable por stream", 0, false));
+	content->Add(new TextView("Escribí la IP y el puerto del otro Android que comparte P3P con PPSSPP (Share games), por ejemplo 192.168.1.50:18080.", FLAG_WRAP_TEXT, true));
+
+	ChoiceGroupList *buttons = content->Add(new ChoiceGroupList());
+	buttons->SetPadding(Margins(0));
+	buttons->SetSpacing(12.0f);
+	ChoiceGroup *group = buttons->Add(new ChoiceGroup());
+	group->Add(new PopupTextInputChoice(GetRequesterToken(), &p3pServerAddress_, "Servidor P3P (IP:puerto)", "192.168.1.50:18080", 255, screenManager()));
+	group->Add(new Choice("Conectar", ImageID("I_PLAY")))->OnClick.Handle(this, &MainScreen::OnP3PStreamConnect);
+
+	content->Add(new TextView("Al conectar se guarda el servidor y P3P arranca por stream. La próxima vez que abras la app va a arrancar directo desde ese servidor.", FLAG_WRAP_TEXT, true));
+
+	tabHolder_->AddTab("P3P Stream", ImageID::invalid(), tabContainer);
+}
+
+void MainScreen::OnP3PStreamConnect(UI::EventParams &e) {
+	std::string input(StripSpaces(p3pServerAddress_));
+	// Accept a pasted URL too, but only plain http (that is what the
+	// remote disc streaming loader speaks).
+	if (startsWithNoCase(input, "http://")) {
+		input = input.substr(7);
+	} else if (startsWithNoCase(input, "https://")) {
+		g_OSD.Show(OSDType::MESSAGE_ERROR, "Dirección no válida", "Usá IP:puerto, sin https://", 6.0f, "p3p_stream_bad_address");
+		return;
+	}
+	// Ignore any path the user may have pasted after host:port.
+	size_t slashPos = input.find('/');
+	if (slashPos != std::string::npos) {
+		input = input.substr(0, slashPos);
+	}
+
+	const size_t colonPos = input.rfind(':');
+	const std::string host = colonPos == std::string::npos ? "" : input.substr(0, colonPos);
+	const std::string portText = colonPos == std::string::npos ? "" : input.substr(colonPos + 1);
+	int port = 0;
+	bool portValid = !portText.empty();
+	for (char c : portText) {
+		if (c < '0' || c > '9') {
+			portValid = false;
+			break;
+		}
+		port = port * 10 + (c - '0');
+		if (port > 65535) {
+			portValid = false;
+			break;
+		}
+	}
+	if (host.empty() || host.find(' ') != std::string::npos || !portValid || port <= 0) {
+		g_OSD.Show(OSDType::MESSAGE_ERROR, "Dirección no válida", "Escribí IP:puerto, por ejemplo 192.168.1.50:18080", 6.0f, "p3p_stream_bad_address");
+		return;
+	}
+
+	// Save it as the manual remote disc streaming server, so the
+	// auto-boot on the next launch streams from here directly.
+	g_Config.sLastRemoteISOServer = host;
+	g_Config.iLastRemoteISOPort = port;
+	g_Config.bRemoteISOManual = true;
+	g_Config.sRemoteISOSubdir = "/";
+	g_Config.bReplaceTextures = true;
+	if (!g_Config.Save("P3PStreamConnect")) {
+		g_OSD.Show(OSDType::MESSAGE_WARNING, "No se pudo guardar el servidor", "P3P va a arrancar igual, pero puede que tengas que escribirlo de nuevo", 6.0f, "p3p_stream_save_failed");
+	}
+
+	const std::string remoteIso = StringFromFormat("http://%s:%d/SMT_P3P_Undub.iso", host.c_str(), port);
+	INFO_LOG(Log::System, "Connecting to streamed P3P at '%s'", remoteIso.c_str());
+	LaunchFile(screenManager(), this, Path(remoteIso));
+}
+
 class LogoView : public UI::AnchorLayout {
 public:
 	LogoView(bool portrait, UI::LayoutParams *layoutParams) : UI::AnchorLayout(layoutParams), portrait_(portrait) {}
@@ -479,6 +563,10 @@ void MainScreen::CreateViews() {
 			GameBrowser *remoteBrowser = CreateBrowserTab(remotePath, "Remote disc streaming", "Remote disc streaming", remoteGamesUri, BrowseFlags::NAVIGATE, &g_Config.iGameBrowserView4, &g_Config.fRemoteScrollPosition, I18NCat::REMOTEISO);
 			remoteBrowser->SetHomePath(remotePath);
 		}
+
+#if PPSSPP_PLATFORM(ANDROID)
+		CreateP3PStreamTab();
+#endif
 
 		if (g_lastMainScreenTab >= 0 && g_lastMainScreenHadRecent == showRecent) {
 			tabHolder_->SetCurrentTab(g_lastMainScreenTab, true);
