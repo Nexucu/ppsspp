@@ -965,7 +965,7 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 		} else {
 			ERROR_LOG(Log::System, "No remote server configured and fixed game not found: '%s', showing the menu", fixedIso.c_str());
 			// Show a visible warning on the menu, not just in the log.
-			g_OSD.Show(OSDType::MESSAGE_ERROR, "Configurá el servidor remoto de P3P", "Settings > Tools > Remote Disc Streaming: servidor y puerto del otro Android", 10.0f, "fixed_game_remote_unconfigured");
+			g_OSD.Show(OSDType::MESSAGE_ERROR, "Configurá el servidor remoto de P3P", "Pestaña P3P Stream del menú principal: escribí IP:puerto y tocá Conectar", 10.0f, "fixed_game_remote_unconfigured");
 		}
 	}
 #endif
