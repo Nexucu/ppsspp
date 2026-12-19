@@ -919,26 +919,53 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 	}
 
 #if PPSSPP_PLATFORM(ANDROID)
-	// Single-game build: boot a fixed ISO from external storage, with no menu.
-	// Persona 3 Portable (ULUS10512), undub. The ISO and the texture pack stay
-	// outside the APK, so the APK stays light. Textures are picked up
-	// automatically from <game dir>/PSP/TEXTURES/ULUS10512/.
+	// Single-game build: stream Persona 3 Portable (ULUS10512, undub) from
+	// another device using PPSSPP's Remote Disc Streaming, with no menu.
+	// The server is another Android running PPSSPP with "Share games
+	// (server)" enabled and SMT_P3P_Undub.iso shared at its root. Its
+	// address is not hardcoded: it comes from the remote disc streaming
+	// settings (manual server/port, or the last server found by browsing)
+	// stored in <game dir>/PSP/SYSTEM/ppsspp.ini. Saves, config and a
+	// local texture pack stay in <game dir>; streaming the texture pack
+	// over the network is intentionally not implemented yet, but a local
+	// pack in <game dir>/PSP/TEXTURES/ULUS10512/ is still picked up.
 	if (boot_filename.empty()) {
 		const Path fixedGameDir("/storage/emulated/0/P3P");
 		const Path fixedIso = fixedGameDir / "SMT_P3P_Undub.iso";
-		if (File::Exists(fixedIso)) {
-			g_Config.memStickDirectory = fixedGameDir;
-			g_Config.SetSearchPath(GetSysDirectory(DIRECTORY_SYSTEM));
-			g_Config.Reload();
-			g_Config.bReplaceTextures = true;
-			CreateSysDirectories();
+		// Always use the fixed game dir as the memory stick, even when
+		// showing the menu, so remote server settings configured in the
+		// UI are saved to the same ini that is read here on the next boot.
+		g_Config.memStickDirectory = fixedGameDir;
+		g_Config.SetSearchPath(GetSysDirectory(DIRECTORY_SYSTEM));
+		g_Config.Reload();
+		g_Config.bReplaceTextures = true;
+		CreateSysDirectories();
+		if (!g_Config.sLastRemoteISOServer.empty() && g_Config.iLastRemoteISOPort > 0) {
+			std::string subdir = g_Config.bRemoteISOManual ? g_Config.sRemoteISOSubdir : "/";
+			subdir = ReplaceAll(subdir, " ", "%20");
+			subdir = ReplaceAll(subdir, "\\", "/");
+			if (subdir.empty() || subdir[0] != '/') {
+				subdir = "/" + subdir;
+			}
+			if (subdir.back() != '/') {
+				subdir += "/";
+			}
+			const std::string remoteIso = StringFromFormat("http://%s:%d%sSMT_P3P_Undub.iso",
+				g_Config.sLastRemoteISOServer.c_str(), g_Config.iLastRemoteISOPort, subdir.c_str());
+			boot_filename = Path(remoteIso);
+			skipLogo = true;
+			INFO_LOG(Log::System, "Auto-booting streamed game '%s'", remoteIso.c_str());
+		} else if (File::Exists(fixedIso)) {
+			// No remote server configured yet: keep the old local boot so
+			// the game still starts, but say so on screen.
 			boot_filename = fixedIso;
 			skipLogo = true;
-			INFO_LOG(Log::System, "Auto-booting fixed game '%s'", fixedIso.c_str());
+			INFO_LOG(Log::System, "Auto-booting fixed game '%s' (no remote server configured)", fixedIso.c_str());
+			g_OSD.Show(OSDType::MESSAGE_WARNING, "Sin servidor remoto configurado", "Usando la ISO local de P3P", 10.0f, "fixed_game_local_fallback");
 		} else {
-			ERROR_LOG(Log::System, "Fixed game not found: '%s', showing the menu", fixedIso.c_str());
+			ERROR_LOG(Log::System, "No remote server configured and fixed game not found: '%s', showing the menu", fixedIso.c_str());
 			// Show a visible warning on the menu, not just in the log.
-			g_OSD.Show(OSDType::MESSAGE_ERROR, "No se encontró la ISO de P3P", fixedIso.c_str(), 10.0f, "fixed_game_missing");
+			g_OSD.Show(OSDType::MESSAGE_ERROR, "Configurá el servidor remoto de P3P", "Settings > Tools > Remote Disc Streaming: servidor y puerto del otro Android", 10.0f, "fixed_game_remote_unconfigured");
 		}
 	}
 #endif
