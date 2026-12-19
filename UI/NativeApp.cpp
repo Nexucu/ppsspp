@@ -939,6 +939,10 @@ void NativeInit(int argc, const char *argv[], const CommandLineOptions &cmdLineO
 		g_Config.SetSearchPath(GetSysDirectory(DIRECTORY_SYSTEM));
 		g_Config.Reload();
 		g_Config.bReplaceTextures = true;
+		// The destination is a Fire TV (ARMv7): its Vulkan driver is
+		// weak/incomplete, OpenGL is the reliable backend there. Force
+		// it on every launch, before SetGPUBackend() runs below.
+		g_Config.iGPUBackend = (int)GPUBackend::OPENGL;
 		CreateSysDirectories();
 		if (!g_Config.sLastRemoteISOServer.empty() && g_Config.iLastRemoteISOPort > 0) {
 			std::string subdir = g_Config.bRemoteISOManual ? g_Config.sRemoteISOSubdir : "/";
